@@ -28,6 +28,7 @@ from PySide6.QtWidgets import (
 from services.config_service import ConfigService
 from services.mes_sync_service import MesSyncService
 from services.quality_rule_service import QualityRuleService
+from services.runin_csv_export_service import RuninCsvExportService
 from services.serial_number_service import SerialNumberError, SerialNumberService
 from services.traceability_service import TraceabilityService
 from services.tray_mapping_sync_service import TrayMappingSyncService
@@ -56,6 +57,7 @@ class MainWindow(QMainWindow):
         self,
         start_plc: bool = True,
         database_path: Optional[Path] = None,
+        export_directory: Optional[Path] = None,
     ) -> None:
         super().__init__()
         self.config = CONFIG.load_all()
@@ -71,6 +73,20 @@ class MainWindow(QMainWindow):
             configured_database_path = PROJECT_DIR / configured_database_path
         self.traceability_service = TraceabilityService(
             database_path or configured_database_path
+        )
+        configured_export_directory = Path(
+            str(
+                self.config["app"].get("paths", {}).get(
+                    "exports", "exports"
+                )
+            )
+        )
+        if not configured_export_directory.is_absolute():
+            configured_export_directory = (
+                PROJECT_DIR / configured_export_directory
+            )
+        self.runin_csv_export_service = RuninCsvExportService(
+            export_directory or configured_export_directory
         )
         self.mapping_sync_service = TrayMappingSyncService(
             traceability_config.get("spectrum_peer", {})
@@ -1135,6 +1151,22 @@ QTabBar::tab:selected {
             self.runin_result_processed.emit(device_id, False)
             return
 
+        try:
+            csv_path = self.runin_csv_export_service.export_tray(records)
+        except Exception as error:
+            self.runinResultStateLabel.setText(
+                f"CSV导出失败（数据库已保存）：{error}"
+            )
+            self.runinResultStateLabel.setStyleSheet(
+                "color: #b42334; font-weight: 700;"
+            )
+            self.append_log(
+                f"{snapshot.get('device_name', device_id)} 托盘 {tray_id} "
+                f"数据库已保存，但CSV导出失败，暂不确认PLC并将自动重试：{error}"
+            )
+            self.runin_result_processed.emit(device_id, False)
+            return
+
         self.runin_records[device_id] = records
         self.pending_runin_retests.pop(device_id, None)
         if str(self.resultDeviceCombo.currentData() or "") == device_id:
@@ -1151,7 +1183,7 @@ QTabBar::tab:selected {
         self.append_log(
             f"{snapshot.get('device_name', device_id)} 托盘 {tray_id} 的 "
             f"10 个产品第 {records[0].get('attempt_no', 1)} 次跑合数据已保存，"
-            "向 PLC 写入读取完成确认。"
+            f"CSV已导出：{csv_path}；向 PLC 写入读取完成确认。"
         )
         QTimer.singleShot(0, self._sync_mes)
         self.runin_result_processed.emit(device_id, True)

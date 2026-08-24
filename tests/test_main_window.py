@@ -41,7 +41,12 @@ class MainWindowSerialEntryTests(unittest.TestCase):
     def setUp(self) -> None:
         self.temporary_directory = tempfile.TemporaryDirectory()
         database_path = Path(self.temporary_directory.name) / "traceability.db"
-        self.window = MainWindow(start_plc=False, database_path=database_path)
+        export_directory = Path(self.temporary_directory.name) / "exports"
+        self.window = MainWindow(
+            start_plc=False,
+            database_path=database_path,
+            export_directory=export_directory,
+        )
         self.window.quality_rule_service = QualityRuleService(
             configured_test_rules()
         )
@@ -243,6 +248,14 @@ class MainWindowSerialEntryTests(unittest.TestCase):
         )
         self.assertIn("NG", self.window.runinResultWidget.value_labels[9].text())
         self.assertIn("已保存 10/10", self.window.runinResultStateLabel.text())
+        exported_files = list(
+            (Path(self.temporary_directory.name) / "exports").rglob("*.csv")
+        )
+        self.assertEqual(len(exported_files), 1)
+        self.assertIn("sequence1_attempt1", exported_files[0].name)
+        self.assertTrue(
+            exported_files[0].read_bytes().startswith(b"\xef\xbb\xbf")
+        )
 
     def test_new_sequence_for_same_tray_is_blocked_until_retest_approved(
         self,

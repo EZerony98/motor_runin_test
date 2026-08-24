@@ -50,9 +50,9 @@
         "handshake_address": 3502,
         "data_ready_bit": 0,
         "read_complete_bit": 1,
-        "result_sequence_address": 3072,
+        "result_sequence_address": 3572,
         "result_sequence_words": 2,
-        "result_sequence_word_order": "high_low"
+        "result_sequence_word_order": "low_high"
       }
     },
     {
@@ -80,9 +80,9 @@
         "handshake_address": 3502,
         "data_ready_bit": 0,
         "read_complete_bit": 1,
-        "result_sequence_address": 3072,
+        "result_sequence_address": 3572,
         "result_sequence_words": 2,
-        "result_sequence_word_order": "high_low"
+        "result_sequence_word_order": "low_high"
       }
     },
     {
@@ -110,9 +110,9 @@
         "handshake_address": 3502,
         "data_ready_bit": 0,
         "read_complete_bit": 1,
-        "result_sequence_address": 3072,
+        "result_sequence_address": 3572,
         "result_sequence_words": 2,
-        "result_sequence_word_order": "high_low"
+        "result_sequence_word_order": "low_high"
       }
     },
     {
@@ -140,9 +140,9 @@
         "handshake_address": 3502,
         "data_ready_bit": 0,
         "read_complete_bit": 1,
-        "result_sequence_address": 3072,
+        "result_sequence_address": 3572,
         "result_sequence_words": 2,
-        "result_sequence_word_order": "high_low"
+        "result_sequence_word_order": "low_high"
       }
     }
   ],
