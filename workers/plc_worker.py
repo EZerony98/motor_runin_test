@@ -52,9 +52,9 @@ class PlcWorker(QObject):
             control_states = self.driver.read_control_states()
             release_button_state = control_states.pop("release_button")
             self._emit_connection(True, "PLC 已连接")
-            if tray_id != self.last_tray_id:
-                self.last_tray_id = tray_id
-                self.tray_id_changed.emit(tray_id)
+            # PLC放行后可能在同一次轮询中同时清空托盘号并置位实体按钮。
+            # 必须先通知界面处理放行，让它使用仍保留在界面上的托盘号和SN；
+            # 如果先发送空托盘号，放行前保险保存会被误判为“托盘号为空”。
             if (
                 self.last_release_button_state is False
                 and release_button_state is True
@@ -66,6 +66,9 @@ class PlcWorker(QObject):
             ):
                 self.release_button_released.emit()
             self.last_release_button_state = release_button_state
+            if tray_id != self.last_tray_id:
+                self.last_tray_id = tray_id
+                self.tray_id_changed.emit(tray_id)
             if control_states != self.last_control_states:
                 self.last_control_states = dict(control_states)
                 self.control_states_changed.emit(control_states)

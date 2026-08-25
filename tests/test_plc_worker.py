@@ -31,6 +31,25 @@ class PlcWorkerTests(unittest.TestCase):
         self.assertEqual(presses, [True, True])
         self.assertEqual(releases, [True])
 
+    def test_release_is_emitted_before_tray_is_cleared_in_same_poll(self) -> None:
+        events = []
+        self.worker.release_button_pressed.connect(
+            lambda: events.append("release_pressed")
+        )
+        self.worker.tray_id_changed.connect(
+            lambda tray_id: events.append(f"tray:{tray_id}")
+        )
+
+        self.worker.driver.set_simulated_tray_id("26")
+        self.worker.poll()
+        events.clear()
+
+        self.worker.driver.set_simulated_tray_id("0")
+        self.worker.driver.set_simulated_release_button(True)
+        self.worker.poll()
+
+        self.assertEqual(events, ["release_pressed", "tray:"])
+
     def test_connect_resets_stale_loading_saved_permission(self) -> None:
         self.worker.driver.connect()
         self.worker.driver.write_control("loading_saved", True)
