@@ -88,7 +88,7 @@
     {
       "id": "RUNIN_03",
       "name": "跑合设备 3",
-      "enabled": false,
+      "enabled": true,
       "driver": "fins",
       "host": "192.168.250.5",
       "port": 9600,
@@ -118,7 +118,7 @@
     {
       "id": "RUNIN_04",
       "name": "跑合设备 4",
-      "enabled": false,
+      "enabled": true,
       "driver": "fins",
       "host": "192.168.250.6",
       "port": 9600,
