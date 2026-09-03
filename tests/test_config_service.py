@@ -12,6 +12,7 @@ class ConfigServiceTests(unittest.TestCase):
         self.assertEqual(set(config), set(ConfigService.CONFIG_NAMES))
         self.assertIn("application", config["app"])
         self.assertIn("C68", config["quality_rules"]["models"])
+        self.assertEqual(config["quality_rules"]["default_model"], "GENERIC")
         self.assertEqual(
             set(config["quality_rules"]["models"]),
             {
@@ -22,6 +23,7 @@ class ConfigServiceTests(unittest.TestCase):
                 "40S18-24-500-C080",
                 "52237-24-500",
                 "52237-24-540",
+                "GENERIC",
             },
         )
 

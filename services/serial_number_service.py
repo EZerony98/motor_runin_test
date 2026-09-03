@@ -10,6 +10,8 @@ class SerialNumberError(ValueError):
 
 class SerialNumberService:
     MOTOR_COUNT = 10
+    MIN_SN_LENGTH = 13
+    MAX_SN_LENGTH = 14
     _TRAILING_NUMBER = re.compile(r"^(.*?)(\d+)$")
 
     @staticmethod
@@ -43,6 +45,19 @@ class SerialNumberService:
         if empty_positions:
             raise SerialNumberError(
                 "以下位置尚未录入 SN：" + "、".join(empty_positions)
+            )
+
+        invalid_lengths = [
+            f"{index + 1}（{len(serial_number)}位）"
+            for index, serial_number in enumerate(normalized)
+            if not self.MIN_SN_LENGTH
+            <= len(serial_number)
+            <= self.MAX_SN_LENGTH
+        ]
+        if invalid_lengths:
+            raise SerialNumberError(
+                "SN必须为13～14位，以下位置长度不正确："
+                + "、".join(invalid_lengths)
             )
 
         duplicates = sorted(

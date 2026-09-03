@@ -52,6 +52,8 @@ class MainWindowSerialEntryTests(unittest.TestCase):
         )
         self.window.mapping_sync_timer.stop()
         self.window.mapping_sync_service.config["enabled"] = False
+        self.window.mes_sync_timer.stop()
+        self.window.mes_sync_service.config["enabled"] = False
         self.window.show()
         self.app.processEvents()
 
@@ -60,10 +62,10 @@ class MainWindowSerialEntryTests(unittest.TestCase):
         self.temporary_directory.cleanup()
 
     def test_fill_button_generates_ten_serial_numbers(self) -> None:
-        self.window.serial_inputs[0].setText("C66HNI042665")
+        self.window.serial_inputs[0].setText("C66HNI0042665")
         self.window.ui.fillButton.click()
-        self.assertEqual(self.window.serial_numbers()[0], "C66HNI042665")
-        self.assertEqual(self.window.serial_numbers()[-1], "C66HNI042674")
+        self.assertEqual(self.window.serial_numbers()[0], "C66HNI0042665")
+        self.assertEqual(self.window.serial_numbers()[-1], "C66HNI0042674")
 
     def test_submit_saves_tray_mapping_locally(self) -> None:
         requests = []
@@ -71,7 +73,7 @@ class MainWindowSerialEntryTests(unittest.TestCase):
             lambda name, value: requests.append((name, value))
         )
         self.window.set_tray_id("TRAY-001")
-        self.window.serial_inputs[0].setText("C66HNI042665")
+        self.window.serial_inputs[0].setText("C66HNI0042665")
         self.window.ui.fillButton.click()
         self.window.ui.submitButton.click()
 
@@ -81,8 +83,8 @@ class MainWindowSerialEntryTests(unittest.TestCase):
         last_product = self.window.traceability_service.resolve_product(
             "TRAY-001", 10
         )
-        self.assertEqual(first_product["product_sn"], "C66HNI042665")
-        self.assertEqual(last_product["product_sn"], "C66HNI042674")
+        self.assertEqual(first_product["product_sn"], "C66HNI0042665")
+        self.assertEqual(last_product["product_sn"], "C66HNI0042674")
         self.assertEqual(self.window.ui.submitButton.text(), "保存上料信息")
         self.assertIn("已保存到本地数据库", self.window.ui.logOutput.toPlainText())
         self.assertEqual(requests[-1], ("loading_saved", True))
@@ -90,18 +92,48 @@ class MainWindowSerialEntryTests(unittest.TestCase):
     def test_debug_tray_id_can_be_entered_manually_and_saved(self) -> None:
         self.assertFalse(self.window.ui.trayIdEdit.isReadOnly())
         self.window.ui.trayIdEdit.setText("DEBUG-TRAY-001")
-        self.window.serial_inputs[0].setText("C66HNI042665")
+        self.window.serial_inputs[0].setText("C66HNI0042665")
         self.window.ui.fillButton.click()
         self.window.ui.submitButton.click()
 
         product = self.window.traceability_service.resolve_product(
             "DEBUG-TRAY-001", 1
         )
-        self.assertEqual(product["product_sn"], "C66HNI042665")
+        self.assertEqual(product["product_sn"], "C66HNI0042665")
+
+    def test_submit_rejects_double_scanned_sn_before_save_or_release(self) -> None:
+        requests = []
+        warnings = []
+        self.window.plc_control_requested.connect(
+            lambda name, value: requests.append((name, value))
+        )
+        self.window._warn = warnings.append
+        self.window.set_tray_id("DOUBLE-SCAN-001")
+        serial_numbers = [
+            f"M91HOH2410{slot:03d}" for slot in range(1, 11)
+        ]
+        serial_numbers[0] *= 2
+        for serial_input, serial_number in zip(
+            self.window.serial_inputs, serial_numbers
+        ):
+            serial_input.setText(serial_number)
+
+        self.window.ui.submitButton.click()
+
+        self.assertEqual(len(warnings), 1)
+        self.assertIn("13～14位", warnings[0])
+        self.assertIn("1（26位）", warnings[0])
+        self.assertNotIn(("loading_saved", True), requests)
+        with self.window.traceability_service._connect() as connection:
+            saved_count = connection.execute(
+                "SELECT COUNT(*) FROM tray_cycles WHERE tray_id = ?",
+                ("DOUBLE-SCAN-001",),
+            ).fetchone()[0]
+        self.assertEqual(saved_count, 0)
 
     def test_release_button_clears_tray_and_all_serial_numbers(self) -> None:
         self.window.set_tray_id("7001")
-        self.window.serial_inputs[0].setText("C66HNI042665")
+        self.window.serial_inputs[0].setText("C66HNI0042665")
         self.window.ui.fillButton.click()
 
         self.window._on_release_button_pressed()
@@ -114,7 +146,7 @@ class MainWindowSerialEntryTests(unittest.TestCase):
         self.assertEqual(self.window.serial_numbers(), [""] * 10)
         self.assertIn("已放行", self.window.ui.logOutput.toPlainText())
         product = self.window.traceability_service.resolve_product("7001", 1)
-        self.assertEqual(product["product_sn"], "C66HNI042665")
+        self.assertEqual(product["product_sn"], "C66HNI0042665")
         self.assertIn(
             "放行前自动保存", self.window.ui.logOutput.toPlainText()
         )
@@ -123,13 +155,13 @@ class MainWindowSerialEntryTests(unittest.TestCase):
         warnings = []
         self.window._warn = warnings.append
         self.window.set_tray_id("7002")
-        self.window.serial_inputs[0].setText("C66HNI042665")
+        self.window.serial_inputs[0].setText("C66HNI0042665")
 
         self.window._on_release_button_pressed()
 
         self.assertEqual(self.window.ui.trayIdEdit.text(), "7002")
         self.assertEqual(
-            self.window.serial_inputs[0].text(), "C66HNI042665"
+            self.window.serial_inputs[0].text(), "C66HNI0042665"
         )
         self.assertEqual(len(warnings), 1)
         self.assertIn("信息已保留", self.window.ui.testStateLabel.text())
@@ -137,7 +169,7 @@ class MainWindowSerialEntryTests(unittest.TestCase):
     def test_release_write_failure_keeps_information_and_cancels_clear(self) -> None:
         self.window._warn = lambda _message: None
         self.window.set_tray_id("7003")
-        self.window.serial_inputs[0].setText("C66HNI042665")
+        self.window.serial_inputs[0].setText("C66HNI0042665")
         self.window.ui.fillButton.click()
         self.window._on_release_button_pressed()
 
@@ -153,7 +185,7 @@ class MainWindowSerialEntryTests(unittest.TestCase):
             lambda name, value: requests.append((name, value))
         )
         self.window.set_tray_id("7004")
-        self.window.serial_inputs[0].setText("C66HNI042665")
+        self.window.serial_inputs[0].setText("C66HNI0042665")
         self.window.ui.fillButton.click()
         self.window._on_release_button_pressed()
 
@@ -169,7 +201,7 @@ class MainWindowSerialEntryTests(unittest.TestCase):
             lambda name, value: requests.append((name, value))
         )
         self.window.set_tray_id("7005")
-        self.window.serial_inputs[0].setText("C66HNI042665")
+        self.window.serial_inputs[0].setText("C66HNI0042665")
         self.window.ui.fillButton.click()
         self.window.ui.submitButton.click()
         self.window._on_control_write_succeeded("loading_saved", True)
@@ -209,7 +241,7 @@ class MainWindowSerialEntryTests(unittest.TestCase):
 
     def test_runin_tray_result_is_saved_and_displayed_by_slot(self) -> None:
         self.window.set_tray_id("7001")
-        self.window.serial_inputs[0].setText("C66HNI042665")
+        self.window.serial_inputs[0].setText("C66HNI0042665")
         self.window.ui.fillButton.click()
         self.window.ui.submitButton.click()
         snapshot = {
@@ -241,10 +273,10 @@ class MainWindowSerialEntryTests(unittest.TestCase):
         self.window._on_runin_judgement_written(*write_requests[0])
 
         self.assertIn(
-            "C66HNI042665", self.window.runinResultWidget.sn_labels[0].text()
+            "C66HNI0042665", self.window.runinResultWidget.sn_labels[0].text()
         )
         self.assertIn(
-            "C66HNI042674", self.window.runinResultWidget.sn_labels[9].text()
+            "C66HNI0042674", self.window.runinResultWidget.sn_labels[9].text()
         )
         self.assertIn("NG", self.window.runinResultWidget.value_labels[9].text())
         self.assertIn("已保存 10/10", self.window.runinResultStateLabel.text())
@@ -469,7 +501,7 @@ class MainWindowSerialEntryTests(unittest.TestCase):
         first_input = self.window.serial_inputs[0]
         second_input = self.window.serial_inputs[1]
         first_input.setFocus()
-        first_input.setText("00010001")
+        first_input.setText("0001000000001")
 
         cr_event = QKeyEvent(
             QEvent.Type.KeyPress,
@@ -482,6 +514,19 @@ class MainWindowSerialEntryTests(unittest.TestCase):
 
         self.assertTrue(second_input.hasFocus())
         self.assertIn("位置 1 扫码完成", self.window.ui.logOutput.toPlainText())
+
+    def test_double_scan_in_one_input_stays_on_current_position(self) -> None:
+        warnings = []
+        self.window._warn = warnings.append
+        first_input = self.window.serial_inputs[0]
+        first_input.setFocus()
+        first_input.setText("M91HOH2410001M91HOH2410001")
+
+        self.window._accept_scan(0)
+
+        self.assertTrue(first_input.hasFocus())
+        self.assertEqual(len(warnings), 1)
+        self.assertIn("可能在同一输入框重复扫码", warnings[0])
 
     def test_input_without_terminator_does_not_auto_advance(self) -> None:
         first_input = self.window.serial_inputs[0]

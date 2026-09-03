@@ -5,6 +5,7 @@ from services.quality_rule_service import QualityRuleError, QualityRuleService
 
 def configured_rules():
     return {
+        "default_model": "GENERIC",
         "models": {
             "C68": {
                 "sn_prefixes": ["C68"],
@@ -25,7 +26,27 @@ def configured_rules():
                     },
                 },
                 "allowed_error_codes": [0, 1],
-            }
+            },
+            "GENERIC": {
+                "sn_prefixes": [],
+                "configured": True,
+                "rule_version": "generic-1",
+                "ranges": {
+                    "runin_speed_rpm": {
+                        "label": "转速", "min": 30000, "max": 50000
+                    },
+                    "runin_voltage_v": {
+                        "label": "电压", "min": 23, "max": 24.5
+                    },
+                    "runin_temperature_c": {
+                        "label": "温度", "min": -100, "max": 100
+                    },
+                    "runin_current_a": {
+                        "label": "电流", "min": 100, "max": 400
+                    },
+                },
+                "allowed_error_codes": [0, 1],
+            },
         }
     }
 
@@ -89,11 +110,24 @@ class QualityRuleServiceTests(unittest.TestCase):
         self.assertEqual(result["runin_result_code"], 1)
         self.assertEqual(len(result["quality_failures"]), 2)
 
-    def test_unknown_sn_prefix_is_rejected(self) -> None:
+    def test_unknown_sn_prefix_uses_generic_model(self) -> None:
         service = QualityRuleService(configured_rules())
 
-        with self.assertRaisesRegex(QualityRuleError, "未匹配"):
-            service.evaluate_item(measurement(product_sn="C66HNI042665"))
+        result = service.evaluate_item(
+            measurement(product_sn="UNKNOWN240001", runin_voltage_v=24.0)
+        )
+
+        self.assertEqual(result["product_model"], "GENERIC")
+        self.assertEqual(result["quality_rule_version"], "generic-1")
+        self.assertTrue(result["runin_passed"])
+
+    def test_unknown_sn_prefix_without_default_is_rejected(self) -> None:
+        rules = configured_rules()
+        rules.pop("default_model")
+        service = QualityRuleService(rules)
+
+        with self.assertRaisesRegex(QualityRuleError, "default_model"):
+            service.evaluate_item(measurement(product_sn="UNKNOWN240001"))
 
     def test_unconfigured_model_is_rejected(self) -> None:
         rules = configured_rules()

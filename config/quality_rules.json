@@ -1,4 +1,5 @@
 {
+  "default_model": "GENERIC",
   "models": {
     "C68": {
       "sn_prefixes": [
@@ -236,6 +237,42 @@
       "configured": true,
       "rule_version": "2026-08-25-01",
       "description": "临时沿用C68跑合标准；请确认SN前缀和型号专用范围。",
+      "ranges": {
+        "runin_speed_rpm": {
+          "label": "转速",
+          "unit": "r/min",
+          "min": 30000,
+          "max": 50000
+        },
+        "runin_voltage_v": {
+          "label": "电压",
+          "unit": "V",
+          "min": 23,
+          "max": 24.5
+        },
+        "runin_temperature_c": {
+          "label": "温度",
+          "unit": "℃",
+          "min": -100,
+          "max": 100
+        },
+        "runin_current_a": {
+          "label": "电流",
+          "unit": "mA",
+          "min": 100,
+          "max": 400
+        }
+      },
+      "allowed_error_codes": [
+        0,
+        1
+      ]
+    },
+    "GENERIC": {
+      "sn_prefixes": [],
+      "configured": true,
+      "rule_version": "2026-09-03-01",
+      "description": "未匹配到专用SN前缀时使用的通用跑合标准；上下限均包含边界值。",
       "ranges": {
         "runin_speed_rpm": {
           "label": "转速",

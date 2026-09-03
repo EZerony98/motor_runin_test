@@ -85,7 +85,16 @@ class QualityRuleService:
             ):
                 matches.append((str(model_code), candidate))
         if not matches:
-            raise QualityRuleError(f"SN {product_sn} 未匹配到产品型号判定规则")
+            default_model_code = str(
+                self.config.get("default_model", "")
+            ).strip()
+            default_model = models.get(default_model_code)
+            if not default_model_code or not isinstance(default_model, dict):
+                raise QualityRuleError(
+                    f"SN {product_sn} 未匹配到产品型号判定规则，"
+                    "且未配置有效的 default_model"
+                )
+            matches.append((default_model_code, default_model))
         if len(matches) > 1:
             names = "、".join(model_code for model_code, _ in matches)
             raise QualityRuleError(f"SN {product_sn} 同时匹配多个型号：{names}")

@@ -742,6 +742,19 @@ QTabBar::tab:selected {
         if not serial_number:
             return
 
+        if not (
+            SerialNumberService.MIN_SN_LENGTH
+            <= len(serial_number)
+            <= SerialNumberService.MAX_SN_LENGTH
+        ):
+            serial_input.setFocus()
+            serial_input.selectAll()
+            self._warn(
+                f"位置 {index + 1} 的 SN 长度为 {len(serial_number)} 位，"
+                "必须为 13～14 位；可能在同一输入框重复扫码，请重新扫描。"
+            )
+            return
+
         duplicate_position = next(
             (
                 other_index
@@ -884,16 +897,6 @@ QTabBar::tab:selected {
             serial_numbers = self.serial_number_service.validate_batch(
                 self.serial_numbers()
             )
-            too_long_positions = [
-                str(index)
-                for index, serial_number in enumerate(serial_numbers, start=1)
-                if len(serial_number) > 50
-            ]
-            if too_long_positions:
-                raise SerialNumberError(
-                    "以下位置的 SN 超过 PostgreSQL VARCHAR(50)："
-                    + "、".join(too_long_positions)
-                )
         except SerialNumberError as error:
             if not automatic:
                 self._warn(str(error))
