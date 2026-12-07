@@ -7,10 +7,15 @@ from typing import Any, Dict, Iterable
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
+MES_BASE_URL = "http://192.168.40.40:8000"
+
 
 class MesSyncService:
     def __init__(self, config: Dict[str, Any]) -> None:
         self.config = dict(config or {})
+        configured = str(self.config.get("base_url", "")).strip().rstrip("/")
+        if configured in ("", "http://192.168.11.9:8000"):
+            self.config["base_url"] = MES_BASE_URL
 
     @property
     def enabled(self) -> bool:

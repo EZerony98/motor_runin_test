@@ -150,8 +150,8 @@ PLC 放行程序必须将实体按钮 `%D3000.00` 与许可 `%D3000.05` 同时�
 
 ## MES 局域网同步
 
-- 在 `config/server.json` 中把 `base_url` 改为 MES 电脑的固定地址，例如
-  `http://192.168.250.2:8000`，确认连通后将 `enabled` 改为 `true`。
+- 工位 MES 地址为 `http://192.168.40.40:8000`。程序启动时自动切换仍指向旧地址的现场配置。
+  新配置可在 `config/server.json` 填写 `base_url`，确认连通后将 `enabled` 改为 `true`。
 - 程序每 10 秒向 MES 上报 RUNIN_01～RUNIN_04 的真实 PLC 连接状态，并将
   `upload_outbox` 中的托盘映射和跑合结果后台补传。
 - MES 断网不会中断测试；结果先进入本机 `data/traceability.db`，恢复后自动
